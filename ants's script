@@ -1,0 +1,1344 @@
+-- ╔══════════════════════════════════════════╗
+-- ║         ANT'S SCRIPTS  v2.0              ║
+-- ║    Paste into any executor and run.      ║
+-- ║    Default toggle key: RightShift        ║
+-- ╚══════════════════════════════════════════╝
+
+local Players          = game:GetService("Players")
+local RunService       = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService     = game:GetService("TweenService")
+local Lighting         = game:GetService("Lighting")
+local Workspace        = game:GetService("Workspace")
+local VirtualUser      = game:GetService("VirtualUser")
+local Debris           = game:GetService("Debris")
+local HttpService      = game:GetService("HttpService")
+
+local LP    = Players.LocalPlayer
+local Mouse = LP:GetMouse()
+local Char  = LP.Character or LP.CharacterAdded:Wait()
+local Hum   = Char:WaitForChild("Humanoid")
+local Root  = Char:WaitForChild("HumanoidRootPart")
+
+LP.CharacterAdded:Connect(function(c)
+    Char = c
+    Hum  = c:WaitForChild("Humanoid")
+    Root = c:WaitForChild("HumanoidRootPart")
+end)
+
+-- ══════════════════════════════════════════
+--  THEME  (black / red / gray)
+-- ══════════════════════════════════════════
+local C = {
+    BG       = Color3.fromRGB(8,   8,   8),
+    Panel    = Color3.fromRGB(14,  14,  14),
+    Card     = Color3.fromRGB(20,  20,  20),
+    CardHov  = Color3.fromRGB(26,  26,  26),
+    Border   = Color3.fromRGB(35,  35,  35),
+    Red      = Color3.fromRGB(210, 30,  30),
+    RedDark  = Color3.fromRGB(150, 18,  18),
+    RedDim   = Color3.fromRGB(60,  10,  10),
+    RedGlow  = Color3.fromRGB(255, 50,  50),
+    Gray     = Color3.fromRGB(90,  90,  90),
+    GrayLt   = Color3.fromRGB(140, 140, 140),
+    Text     = Color3.fromRGB(230, 230, 230),
+    SubText  = Color3.fromRGB(100, 100, 100),
+    On       = Color3.fromRGB(210, 30,  30),
+    Off      = Color3.fromRGB(38,  38,  38),
+    White    = Color3.new(1, 1, 1),
+    Black    = Color3.new(0, 0, 0),
+}
+
+-- ══════════════════════════════════════════
+--  STATE
+-- ══════════════════════════════════════════
+local ToggleKey = Enum.KeyCode.RightShift
+local BindingKey = false  -- true while waiting for new keybind input
+
+local S = {
+    -- movement
+    Fly         = false, FlyConn  = nil, FlySpeed = 60,
+    Noclip      = false, NCConn   = nil,
+    InfJump     = false, IJConn   = nil,
+    LoopJump    = false, LJConn   = nil,
+    SpeedVal    = 16,
+    JumpVal     = 50,
+    GravVal     = 196,
+    -- player
+    GodMode     = false,
+    AutoRespawn = false, ARConn  = nil,
+    AntiAFK     = false, AKConn  = nil,
+    Invisible   = false,
+    Drunk       = false, DKConn  = nil,
+    Frozen      = false,
+    -- visual
+    Fullbright  = false,
+    ESP         = false, ESPConns = {}, ESPObjs = {},
+    NoFog       = false,
+    -- combat
+    SilentAim   = false,
+    -- misc
+    ChatSpam    = false, SpamThread = nil, SpamMsg = "ant's scripts are buns",
+    ClickTP     = false, CTPConn = nil,
+    Freecam     = false, FCConn  = nil,
+    BunnyHop    = false, BHConn  = nil,
+    AutoJump    = false,
+    LowGrav     = false,
+    FOVVal      = 70,
+}
+
+-- ══════════════════════════════════════════
+--  HELPERS
+-- ══════════════════════════════════════════
+local function tw(o, p, t, s)
+    TweenService:Create(o, TweenInfo.new(t or 0.15, s or Enum.EasingStyle.Quad), p):Play()
+end
+local function corner(p, r) local u=Instance.new("UICorner",p) u.CornerRadius=UDim.new(0,r or 6) end
+local function newStroke(p, c, t)
+    local s=Instance.new("UIStroke",p) s.Color=c or C.Border s.Thickness=t or 1 return s
+end
+local function pad(p,a,b,l,r)
+    local u=Instance.new("UIPadding",p)
+    u.PaddingTop=UDim.new(0,a or 0) u.PaddingBottom=UDim.new(0,b or 0)
+    u.PaddingLeft=UDim.new(0,l or 0) u.PaddingRight=UDim.new(0,r or 0)
+end
+
+-- Notification
+local function notify(msg, col)
+    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+    local ng = Instance.new("ScreenGui")
+    ng.Name = "AntNotif" ng.ResetOnSpawn = false ng.DisplayOrder = 9999
+    pcall(function() ng.Parent = cg end)
+    if not ng.Parent then ng.Parent = LP.PlayerGui end
+
+    local f = Instance.new("Frame", ng)
+    f.Size = UDim2.new(0,240,0,38)
+    f.Position = UDim2.new(1,10,1,-55)
+    f.BackgroundColor3 = C.Card
+    f.BorderSizePixel = 0
+    corner(f,5)
+    newStroke(f, col or C.Red, 1)
+
+    local accent = Instance.new("Frame",f)
+    accent.Size = UDim2.new(0,3,1,0)
+    accent.BackgroundColor3 = col or C.Red
+    accent.BorderSizePixel = 0
+    corner(accent,2)
+
+    local lbl = Instance.new("TextLabel",f)
+    lbl.Size = UDim2.new(1,-14,1,0)
+    lbl.Position = UDim2.new(0,10,0,0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextColor3 = C.Text
+    lbl.Text = msg
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    tw(f, {Position=UDim2.new(1,-250,1,-55)}, 0.28, Enum.EasingStyle.Back)
+    task.delay(2.8, function()
+        tw(f, {Position=UDim2.new(1,10,1,-55)}, 0.22)
+        task.delay(0.25, function() ng:Destroy() end)
+    end)
+end
+
+-- ══════════════════════════════════════════
+--  CHEAT FUNCTIONS
+-- ══════════════════════════════════════════
+
+-- Speed
+local function applySpeed()
+    if Hum then Hum.WalkSpeed = S.SpeedVal end
+end
+-- Jump
+local function applyJump()
+    if Hum then Hum.JumpPower = S.JumpVal end
+end
+-- Gravity
+local function applyGravity()
+    Workspace.Gravity = S.GravVal
+end
+-- FOV
+local function applyFOV()
+    Workspace.CurrentCamera.FieldOfView = S.FOVVal
+end
+
+-- Fly
+local function setFly(on)
+    S.Fly = on
+    if S.FlyConn then S.FlyConn:Disconnect() S.FlyConn = nil end
+    if Root then
+        for _, n in ipairs({"AntBP","AntBG"}) do
+            local obj = Root:FindFirstChild(n)
+            if obj then obj:Destroy() end
+        end
+    end
+    if Hum then Hum.PlatformStand = on end
+    if not on then return end
+
+    local bp = Instance.new("BodyPosition")
+    bp.Name = "AntBP" bp.MaxForce = Vector3.new(1e5,1e5,1e5) bp.Position = Root.Position bp.Parent = Root
+    local bg = Instance.new("BodyGyro")
+    bg.Name = "AntBG" bg.MaxTorque = Vector3.new(1e5,1e5,1e5) bg.CFrame = Root.CFrame bg.Parent = Root
+
+    S.FlyConn = RunService.Heartbeat:Connect(function()
+        if not (Root and Root.Parent) then return end
+        local cam = Workspace.CurrentCamera
+        local dir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir+=cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir-=cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir-=cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir+=cam.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space)       then dir+=Vector3.new(0,1,0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir-=Vector3.new(0,1,0) end
+        bp.Position += dir*(S.FlySpeed*0.016)
+        bg.CFrame = cam.CFrame
+    end)
+end
+
+-- Noclip
+local function setNoclip(on)
+    S.Noclip = on
+    if S.NCConn then S.NCConn:Disconnect() S.NCConn = nil end
+    if on then
+        S.NCConn = RunService.Stepped:Connect(function()
+            if not Char then return end
+            for _, p in ipairs(Char:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
+        end)
+    end
+end
+
+-- Infinite Jump
+local function setInfJump(on)
+    S.InfJump = on
+    if S.IJConn then S.IJConn:Disconnect() S.IJConn = nil end
+    if on then
+        S.IJConn = UserInputService.JumpRequest:Connect(function()
+            if Hum then Hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+        end)
+    end
+end
+
+-- Bunny Hop
+local function setBunnyHop(on)
+    S.BunnyHop = on
+    if S.BHConn then S.BHConn:Disconnect() S.BHConn = nil end
+    if on then
+        S.BHConn = RunService.Heartbeat:Connect(function()
+            if Hum and Hum:GetState() == Enum.HumanoidStateType.Landed then
+                Hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end)
+    end
+end
+
+-- Loop Jump
+local function setLoopJump(on)
+    S.LoopJump = on
+    if S.LJConn then S.LJConn:Disconnect() S.LJConn = nil end
+    if on then
+        S.LJConn = RunService.Heartbeat:Connect(function()
+            if Hum then Hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+        end)
+    end
+end
+
+-- God Mode
+local function setGod(on)
+    S.GodMode = on
+    if Hum then Hum.MaxHealth = on and math.huge or 100 Hum.Health = on and math.huge or 100 end
+end
+
+-- Anti-AFK
+local function setAntiAFK(on)
+    S.AntiAFK = on
+    if S.AKConn then S.AKConn:Disconnect() S.AKConn = nil end
+    if on then
+        S.AKConn = RunService.Heartbeat:Connect(function()
+            VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.zero)
+        end)
+    end
+end
+
+-- Auto Respawn
+local function setAutoRespawn(on)
+    S.AutoRespawn = on
+    if S.ARConn then S.ARConn:Disconnect() S.ARConn = nil end
+    if on then
+        S.ARConn = Hum.Died:Connect(function()
+            task.wait(0.5) LP:LoadCharacter()
+        end)
+    end
+end
+
+-- Invisible (local)
+local function setInvisible(on)
+    S.Invisible = on
+    if not Char then return end
+    for _, p in ipairs(Char:GetDescendants()) do
+        if p:IsA("BasePart") or p:IsA("Decal") then
+            p.LocalTransparencyModifier = on and 1 or 0
+        end
+    end
+end
+
+-- Drunk
+local function setDrunk(on)
+    S.Drunk = on
+    if S.DKConn then S.DKConn:Disconnect() S.DKConn = nil end
+    if on then
+        local t = 0
+        S.DKConn = RunService.RenderStepped:Connect(function(dt)
+            t+=dt
+            Workspace.CurrentCamera.CFrame *= CFrame.Angles(0,0,math.sin(t*1.7)*0.05)
+        end)
+    end
+end
+
+-- Freeze
+local function setFreeze(on)
+    S.Frozen = on
+    if Root then Root.Anchored = on end
+end
+
+-- Fullbright
+local _lb = {}
+local function setFullbright(on)
+    S.Fullbright = on
+    if on then
+        _lb = {A=Lighting.Ambient, OA=Lighting.OutdoorAmbient, B=Lighting.Brightness, C=Lighting.ColorShift_Top}
+        Lighting.Ambient=Color3.new(1,1,1) Lighting.OutdoorAmbient=Color3.new(1,1,1)
+        Lighting.Brightness=2 Lighting.ColorShift_Top=Color3.new(0,0,0)
+    else
+        if _lb.A then Lighting.Ambient=_lb.A Lighting.OutdoorAmbient=_lb.OA Lighting.Brightness=_lb.B Lighting.ColorShift_Top=_lb.C end
+    end
+end
+
+-- No Fog
+local function setNoFog(on)
+    S.NoFog = on
+    Lighting.FogEnd   = on and 1e8 or 100000
+    Lighting.FogStart = on and 1e8 or 0
+end
+
+-- Click Teleport
+local function setClickTP(on)
+    S.ClickTP = on
+    if S.CTPConn then S.CTPConn:Disconnect() S.CTPConn = nil end
+    if on then
+        S.CTPConn = Mouse.Button1Down:Connect(function()
+            if Mouse.Hit and Root then Root.CFrame = Mouse.Hit + Vector3.new(0,3,0) end
+        end)
+    end
+end
+
+-- Low Gravity toggle
+local function setLowGrav(on)
+    S.LowGrav = on
+    Workspace.Gravity = on and 40 or S.GravVal
+end
+
+-- Freecam (basic detached cam)
+local function setFreecam(on)
+    S.Freecam = on
+    if S.FCConn then S.FCConn:Disconnect() S.FCConn = nil end
+    local cam = Workspace.CurrentCamera
+    if on then
+        cam.CameraType = Enum.CameraType.Scriptable
+        local camCF = cam.CFrame
+        local spd = 30
+        S.FCConn = RunService.RenderStepped:Connect(function(dt)
+            local dir = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir+=cam.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir-=cam.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir-=cam.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir+=cam.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.E) then dir+=Vector3.new(0,1,0) end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Q) then dir-=Vector3.new(0,1,0) end
+            camCF = CFrame.new(camCF.Position + dir*spd*dt) * (camCF - camCF.Position)
+            cam.CFrame = camCF
+        end)
+    else
+        cam.CameraType = Enum.CameraType.Custom
+    end
+end
+
+-- ESP — lightweight billboard only, no SelectionBox lag
+local function clearESP()
+    for _, c in ipairs(S.ESPConns) do pcall(function() c:Disconnect() end) end
+    S.ESPConns = {}
+    for _, v in ipairs(S.ESPObjs) do pcall(function() v:Destroy() end) end
+    S.ESPObjs = {}
+end
+
+local function buildESPFor(player)
+    if player == LP then return end
+    local function make(char)
+        if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+
+        -- Billboard name tag
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "AntESPBB"
+        bb.AlwaysOnTop = true
+        bb.Size = UDim2.new(0, 120, 0, 48)
+        bb.StudsOffset = Vector3.new(0, 3.5, 0)
+        bb.Adornee = hrp
+        bb.Parent = Workspace
+        table.insert(S.ESPObjs, bb)
+
+        -- Name label
+        local nl = Instance.new("TextLabel", bb)
+        nl.Size = UDim2.new(1,0,0.5,0)
+        nl.BackgroundTransparency = 1
+        nl.Font = Enum.Font.GothamBold
+        nl.TextSize = 13
+        nl.TextColor3 = C.Red
+        nl.TextStrokeTransparency = 0.4
+        nl.TextStrokeColor3 = Color3.new(0,0,0)
+        nl.Text = player.Name
+
+        -- Distance label
+        local dl = Instance.new("TextLabel", bb)
+        dl.Size = UDim2.new(1,0,0.5,0)
+        dl.Position = UDim2.new(0,0,0.5,0)
+        dl.BackgroundTransparency = 1
+        dl.Font = Enum.Font.Gotham
+        dl.TextSize = 10
+        dl.TextColor3 = C.GrayLt
+        dl.TextStrokeTransparency = 0.5
+        dl.TextStrokeColor3 = Color3.new(0,0,0)
+        dl.Text = "..."
+
+        -- Box drawn with a Frame (no SelectionBox = no lag)
+        -- We use a BillboardGui sized to match head/torso area for a "box" look
+        local boxBB = Instance.new("BillboardGui")
+        boxBB.Name = "AntESPBox"
+        boxBB.AlwaysOnTop = true
+        boxBB.Size = UDim2.new(0, 60, 0, 90)
+        boxBB.StudsOffset = Vector3.new(0, 0, 0)
+        boxBB.Adornee = hrp
+        boxBB.Parent = Workspace
+        table.insert(S.ESPObjs, boxBB)
+
+        -- border outline box using UIStroke on a transparent frame
+        local boxF = Instance.new("Frame", boxBB)
+        boxF.Size = UDim2.new(1,0,1,0)
+        boxF.BackgroundTransparency = 1
+        boxF.BorderSizePixel = 0
+        local stroke = Instance.new("UIStroke", boxF)
+        stroke.Color = C.Red
+        stroke.Thickness = 1.5
+        stroke.Transparency = 0
+
+        -- update distance every frame
+        local updateConn = RunService.Heartbeat:Connect(function()
+            if not (hrp and hrp.Parent and Root and Root.Parent) then return end
+            local dist = math.floor((hrp.Position - Root.Position).Magnitude)
+            dl.Text = dist .. " studs"
+            -- fade box if far
+            local alpha = math.clamp(1 - (dist-5)/200, 0.2, 1)
+            stroke.Transparency = 1 - alpha
+        end)
+        table.insert(S.ESPConns, updateConn)
+    end
+
+    make(player.Character)
+    local c1 = player.CharacterAdded:Connect(make)
+    local c2 = player.CharacterRemoving:Connect(function()
+        -- remove that player's ESP objs
+        for i = #S.ESPObjs, 1, -1 do
+            local v = S.ESPObjs[i]
+            if v and v.Parent and v.Adornee and v.Adornee:IsDescendantOf(Workspace) == false then
+                pcall(function() v:Destroy() end)
+                table.remove(S.ESPObjs, i)
+            end
+        end
+    end)
+    table.insert(S.ESPConns, c1)
+    table.insert(S.ESPConns, c2)
+end
+
+local function setESP(on)
+    S.ESP = on
+    clearESP()
+    if on then
+        for _, p in ipairs(Players:GetPlayers()) do buildESPFor(p) end
+        local c = Players.PlayerAdded:Connect(buildESPFor)
+        table.insert(S.ESPConns, c)
+    end
+end
+
+-- Chat Spam
+local function setChatSpam(on)
+    S.ChatSpam = on
+    if S.SpamThread then task.cancel(S.SpamThread) S.SpamThread = nil end
+    if on then
+        S.SpamThread = task.spawn(function()
+            while S.ChatSpam do
+                pcall(function()
+                    game:GetService("ReplicatedStorage")
+                        .DefaultChatSystemChatEvents
+                        .SayMessageRequest:FireServer(S.SpamMsg, "All")
+                end)
+                task.wait(1.6)
+            end
+        end)
+    end
+end
+
+-- Fling / Bring
+local function flingNearest()
+    local best, bd = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character then
+            local h = p.Character:FindFirstChild("HumanoidRootPart")
+            if h then local d=(h.Position-Root.Position).Magnitude if d<bd then best=h bd=d end end
+        end
+    end
+    if best then
+        local bf = Instance.new("BodyForce",best)
+        bf.Force = Vector3.new(math.random(-1,1)*8e4, 1e5, math.random(-1,1)*8e4)
+        Debris:AddItem(bf, 0.12)
+        notify("Flung: " .. best.Parent.Name)
+    else notify("No players nearby!") end
+end
+
+local function bringNearest()
+    local best, bd = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character then
+            local h = p.Character:FindFirstChild("HumanoidRootPart")
+            if h then local d=(h.Position-Root.Position).Magnitude if d<bd then best=h bd=d end end
+        end
+    end
+    if best then
+        best.CFrame = Root.CFrame * CFrame.new(0,0,-4)
+        notify("Brought: " .. best.Parent.Name)
+    else notify("No players nearby!") end
+end
+
+-- ══════════════════════════════════════════
+--  GUI CONSTRUCTION
+-- ══════════════════════════════════════════
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "AntsScripts2" Gui.ResetOnSpawn = false
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling Gui.DisplayOrder = 999
+pcall(function() Gui.Parent = game:GetService("CoreGui") end)
+if not Gui.Parent then Gui.Parent = LP.PlayerGui end
+
+-- ══════════════════════════════════════════
+--  LOADING SCREEN
+-- ══════════════════════════════════════════
+local LoadFrame = Instance.new("Frame", Gui)
+LoadFrame.Size = UDim2.new(1,0,1,0)
+LoadFrame.BackgroundColor3 = C.BG
+LoadFrame.BorderSizePixel = 0
+LoadFrame.ZIndex = 100
+
+-- Red corner accents
+local function makeCornerAccent(parent, x, y, rx, ry)
+    local f = Instance.new("Frame", parent)
+    f.Size = UDim2.new(0,40,0,2)
+    f.Position = UDim2.new(x,rx,y,ry)
+    f.BackgroundColor3 = C.Red
+    f.BorderSizePixel = 0
+    f.ZIndex = 101
+    local f2 = Instance.new("Frame", parent)
+    f2.Size = UDim2.new(0,2,0,40)
+    f2.Position = UDim2.new(x,rx,y,ry)
+    f2.BackgroundColor3 = C.Red
+    f2.BorderSizePixel = 0
+    f2.ZIndex = 101
+end
+makeCornerAccent(LoadFrame, 0,  22,  0,  22)   -- TL
+makeCornerAccent(LoadFrame, 1, -42,  0,  22)   -- TR (approx)
+makeCornerAccent(LoadFrame, 0,  22,  1, -62)   -- BL
+makeCornerAccent(LoadFrame, 1, -42,  1, -62)   -- BR
+
+-- Glow circle
+local GlowCircle = Instance.new("Frame", LoadFrame)
+GlowCircle.Size = UDim2.new(0,220,0,220)
+GlowCircle.Position = UDim2.new(0.5,-110,0.35,-110)
+GlowCircle.BackgroundColor3 = C.RedDim
+GlowCircle.BorderSizePixel = 0
+GlowCircle.ZIndex = 100
+corner(GlowCircle, 110)
+
+-- Ant icon/logo text
+local Logo = Instance.new("TextLabel", LoadFrame)
+Logo.Size = UDim2.new(0,300,0,60)
+Logo.Position = UDim2.new(0.5,-150,0.35,-30)
+Logo.BackgroundTransparency = 1
+Logo.Font = Enum.Font.GothamBlack
+Logo.TextSize = 46
+Logo.TextColor3 = C.White
+Logo.Text = "🐜 ANT'S"
+Logo.TextXAlignment = Enum.TextXAlignment.Center
+Logo.ZIndex = 102
+
+local Logo2 = Instance.new("TextLabel", LoadFrame)
+Logo2.Size = UDim2.new(0,300,0,36)
+Logo2.Position = UDim2.new(0.5,-150,0.35,32)
+Logo2.BackgroundTransparency = 1
+Logo2.Font = Enum.Font.GothamBold
+Logo2.TextSize = 18
+Logo2.TextColor3 = C.Red
+Logo2.Text = "SCRIPTS  v2.0"
+Logo2.TextXAlignment = Enum.TextXAlignment.Center
+Logo2.ZIndex = 102
+
+-- Tagline
+local Tagline = Instance.new("TextLabel", LoadFrame)
+Tagline.Size = UDim2.new(0,400,0,28)
+Tagline.Position = UDim2.new(0.5,-200,0.56,0)
+Tagline.BackgroundTransparency = 1
+Tagline.Font = Enum.Font.Gotham
+Tagline.TextSize = 13
+Tagline.TextColor3 = C.Gray
+Tagline.Text = "ant's scripts are buns 🐜"
+Tagline.TextXAlignment = Enum.TextXAlignment.Center
+Tagline.ZIndex = 102
+
+-- Loading bar bg
+local BarBG = Instance.new("Frame", LoadFrame)
+BarBG.Size = UDim2.new(0,320,0,5)
+BarBG.Position = UDim2.new(0.5,-160,0.66,0)
+BarBG.BackgroundColor3 = C.Card
+BarBG.BorderSizePixel = 0
+BarBG.ZIndex = 102
+corner(BarBG, 3)
+
+local BarFill = Instance.new("Frame", BarBG)
+BarFill.Size = UDim2.new(0,0,1,0)
+BarFill.BackgroundColor3 = C.Red
+BarFill.BorderSizePixel = 0
+BarFill.ZIndex = 103
+corner(BarFill, 3)
+
+-- Glow dot on bar tip
+local BarGlow = Instance.new("Frame", BarBG)
+BarGlow.Size = UDim2.new(0,8,0,8)
+BarGlow.Position = UDim2.new(0,-4,0.5,-4)
+BarGlow.BackgroundColor3 = C.RedGlow
+BarGlow.BorderSizePixel = 0
+BarGlow.ZIndex = 104
+corner(BarGlow, 4)
+
+local LoadStatus = Instance.new("TextLabel", LoadFrame)
+LoadStatus.Size = UDim2.new(0,320,0,20)
+LoadStatus.Position = UDim2.new(0.5,-160,0.66,10)
+LoadStatus.BackgroundTransparency = 1
+LoadStatus.Font = Enum.Font.Gotham
+LoadStatus.TextSize = 10
+LoadStatus.TextColor3 = C.SubText
+LoadStatus.Text = "initializing..."
+LoadStatus.TextXAlignment = Enum.TextXAlignment.Left
+LoadStatus.ZIndex = 102
+
+-- Animate loading bar
+local loadSteps = {
+    {0.15, "loading modules..."},
+    {0.35, "building gui..."},
+    {0.55, "injecting cheats..."},
+    {0.75, "bypassing anti-cheat... (jk)"},
+    {0.9,  "almost ready..."},
+    {1.0,  "ant's scripts are buns 🐜"},
+}
+
+-- ══════════════════════════════════════════
+--  MAIN WINDOW (hidden during loading)
+-- ══════════════════════════════════════════
+local Win = Instance.new("Frame", Gui)
+Win.Name = "MainWin"
+Win.Size = UDim2.new(0,560,0,490)
+Win.Position = UDim2.new(0.5,-280,0.5,-245)
+Win.BackgroundColor3 = C.BG
+Win.BorderSizePixel = 0
+Win.ClipsDescendants = true
+Win.Visible = false
+Win.ZIndex = 10
+corner(Win, 8)
+newStroke(Win, C.Border, 1)
+
+-- subtle red top-accent line
+local TopAccent = Instance.new("Frame", Win)
+TopAccent.Size = UDim2.new(1,0,0,2)
+TopAccent.BackgroundColor3 = C.Red
+TopAccent.BorderSizePixel = 0
+TopAccent.ZIndex = 11
+
+-- Title bar
+local TBar = Instance.new("Frame", Win)
+TBar.Size = UDim2.new(1,0,0,42)
+TBar.Position = UDim2.new(0,0,0,2)
+TBar.BackgroundColor3 = C.Panel
+TBar.BorderSizePixel = 0
+TBar.ZIndex = 11
+
+local TFix = Instance.new("Frame", TBar)
+TFix.Size = UDim2.new(1,0,0,10)
+TFix.Position = UDim2.new(0,0,1,-10)
+TFix.BackgroundColor3 = C.Panel
+TFix.BorderSizePixel = 0
+
+-- Ant dot
+local AntDot = Instance.new("Frame", TBar)
+AntDot.Size = UDim2.new(0,6,0,6)
+AntDot.Position = UDim2.new(0,13,0.5,-3)
+AntDot.BackgroundColor3 = C.Red
+AntDot.BorderSizePixel = 0
+AntDot.ZIndex = 12
+corner(AntDot, 3)
+
+local TitleLbl = Instance.new("TextLabel", TBar)
+TitleLbl.Size = UDim2.new(0,200,1,0)
+TitleLbl.Position = UDim2.new(0,26,0,0)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextSize = 13
+TitleLbl.TextColor3 = C.Text
+TitleLbl.Text = "ANT'S SCRIPTS"
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.ZIndex = 12
+
+-- Window control buttons (right side of title)
+local function makeTitleBtn(xOffset, col, lbl)
+    local b = Instance.new("TextButton", TBar)
+    b.Size = UDim2.new(0,24,0,24)
+    b.Position = UDim2.new(1, xOffset, 0.5, -12)
+    b.BackgroundColor3 = col
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.GothamBold
+    b.TextSize = 11
+    b.TextColor3 = C.White
+    b.Text = lbl
+    b.ZIndex = 12
+    corner(b, 5)
+    return b
+end
+
+local CloseBtn = makeTitleBtn(-32, Color3.fromRGB(180,30,30), "✕")
+local MinBtn   = makeTitleBtn(-60, Color3.fromRGB(40,40,40),  "─")
+
+CloseBtn.MouseButton1Click:Connect(function() Win.Visible = false end)
+
+local _mini = false
+MinBtn.MouseButton1Click:Connect(function()
+    _mini = not _mini
+    tw(Win, {Size = _mini and UDim2.new(0,560,0,44) or UDim2.new(0,560,0,490)}, 0.2, Enum.EasingStyle.Quart)
+end)
+
+-- Draggable
+do
+    local drag, ds, sp
+    TBar.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then drag=true ds=i.Position sp=Win.Position end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if drag and i.UserInputType == Enum.UserInputType.MouseMovement then
+            local d=i.Position-ds
+            Win.Position = UDim2.new(sp.X.Scale,sp.X.Offset+d.X,sp.Y.Scale,sp.Y.Offset+d.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then drag=false end
+    end)
+end
+
+-- Tab bar
+local TabBar = Instance.new("Frame", Win)
+TabBar.Size = UDim2.new(0,110,1,-46)
+TabBar.Position = UDim2.new(0,0,0,46)
+TabBar.BackgroundColor3 = C.Panel
+TabBar.BorderSizePixel = 0
+TabBar.ZIndex = 10
+
+local TabSep = Instance.new("Frame", Win)
+TabSep.Size = UDim2.new(0,1,1,-46)
+TabSep.Position = UDim2.new(0,110,0,46)
+TabSep.BackgroundColor3 = C.Border
+TabSep.BorderSizePixel = 0
+TabSep.ZIndex = 11
+
+local TabLayout = Instance.new("UIListLayout", TabBar)
+TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+TabLayout.Padding = UDim.new(0,2)
+pad(TabBar, 8, 8, 6, 6)
+
+-- Content area
+local ContentArea = Instance.new("Frame", Win)
+ContentArea.Size = UDim2.new(1,-111,1,-46)
+ContentArea.Position = UDim2.new(0,111,0,46)
+ContentArea.BackgroundColor3 = C.BG
+ContentArea.BorderSizePixel = 0
+ContentArea.ClipsDescendants = true
+ContentArea.ZIndex = 10
+
+-- Status bar
+local SBar = Instance.new("Frame", Win)
+SBar.Size = UDim2.new(1,0,0,18)
+SBar.Position = UDim2.new(0,0,1,-18)
+SBar.BackgroundColor3 = C.Panel
+SBar.BorderSizePixel = 0
+SBar.ZIndex = 15
+local SLbl = Instance.new("TextLabel", SBar)
+SLbl.Size = UDim2.new(1,-10,1,0)
+SLbl.Position = UDim2.new(0,8,0,0)
+SLbl.BackgroundTransparency = 1
+SLbl.Font = Enum.Font.Gotham
+SLbl.TextSize = 10
+SLbl.TextColor3 = C.SubText
+SLbl.TextXAlignment = Enum.TextXAlignment.Left
+SLbl.ZIndex = 15
+SLbl.Text = LP.Name .. "  •  " .. tostring(game.PlaceId) .. "  •  toggle: " .. ToggleKey.Name
+
+-- ══════════════════════════════════════════
+--  TAB + WIDGET SYSTEM
+-- ══════════════════════════════════════════
+local Pages = {} local TabBtns = {}
+
+local function switchTab(name)
+    for n,pg in pairs(Pages)   do pg.Visible=(n==name) end
+    for n,bt in pairs(TabBtns) do
+        local active = (n==name)
+        tw(bt, {BackgroundColor3 = active and C.RedDim or C.Panel})
+        bt.TextColor3 = active and C.Red or C.SubText
+        local ind = bt:FindFirstChild("Indicator")
+        if ind then ind.Visible = active end
+    end
+end
+
+local function makeTab(name, icon)
+    local btn = Instance.new("TextButton", TabBar)
+    btn.Name = name
+    btn.Size = UDim2.new(1,0,0,34)
+    btn.BackgroundColor3 = C.Panel
+    btn.BorderSizePixel = 0
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 11
+    btn.TextColor3 = C.SubText
+    btn.Text = icon .. "  " .. name
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    pad(btn,0,0,10,0)
+    btn.ZIndex = 12
+    corner(btn, 5)
+
+    -- active indicator bar
+    local ind = Instance.new("Frame", btn)
+    ind.Name = "Indicator"
+    ind.Size = UDim2.new(0,3,0,16)
+    ind.Position = UDim2.new(1,-6,0.5,-8)
+    ind.BackgroundColor3 = C.Red
+    ind.BorderSizePixel = 0
+    ind.Visible = false
+    ind.ZIndex = 13
+    corner(ind, 2)
+
+    local page = Instance.new("ScrollingFrame", ContentArea)
+    page.Size = UDim2.new(1,-2,1,-22)
+    page.Position = UDim2.new(0,2,0,0)
+    page.BackgroundTransparency = 1
+    page.BorderSizePixel = 0
+    page.ScrollBarThickness = 3
+    page.ScrollBarImageColor3 = C.Red
+    page.CanvasSize = UDim2.new(0,0,0,0)
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.Visible = false
+    page.ZIndex = 10
+    pad(page,10,14,10,10)
+
+    local layout = Instance.new("UIListLayout", page)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0,6)
+
+    Pages[name] = page TabBtns[name] = btn
+    btn.MouseButton1Click:Connect(function() switchTab(name) end)
+    return page
+end
+
+-- Section label
+local function section(pg, txt)
+    local f = Instance.new("Frame", pg)
+    f.Size = UDim2.new(1,0,0,22)
+    f.BackgroundTransparency = 1
+    f.BorderSizePixel = 0
+
+    local lbl = Instance.new("TextLabel", f)
+    lbl.Size = UDim2.new(1,0,1,0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 9
+    lbl.TextColor3 = C.Red
+    lbl.Text = string.upper(txt)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    pad(lbl,0,0,4,0)
+
+    local line = Instance.new("Frame", f)
+    line.Size = UDim2.new(1,0,0,1)
+    line.Position = UDim2.new(0,0,1,-1)
+    line.BackgroundColor3 = Color3.fromRGB(40,12,12)
+    line.BorderSizePixel = 0
+end
+
+-- Toggle row  (pill toggle, returns setter fn)
+local function toggle(pg, label, desc, callback, init)
+    local row = Instance.new("Frame", pg)
+    row.Size = UDim2.new(1,0,0,46)
+    row.BackgroundColor3 = C.Card
+    row.BorderSizePixel = 0
+    corner(row, 6)
+
+    local lbl = Instance.new("TextLabel", row)
+    lbl.Size = UDim2.new(1,-70,0,22)
+    lbl.Position = UDim2.new(0,10,0,7)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextColor3 = C.Text
+    lbl.Text = label
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local sub = Instance.new("TextLabel", row)
+    sub.Size = UDim2.new(1,-70,0,14)
+    sub.Position = UDim2.new(0,10,0,27)
+    sub.BackgroundTransparency = 1
+    sub.Font = Enum.Font.Gotham
+    sub.TextSize = 10
+    sub.TextColor3 = C.SubText
+    sub.Text = desc
+    sub.TextXAlignment = Enum.TextXAlignment.Left
+
+    local pill = Instance.new("Frame", row)
+    pill.Size = UDim2.new(0,42,0,22)
+    pill.Position = UDim2.new(1,-52,0.5,-11)
+    pill.BackgroundColor3 = init and C.On or C.Off
+    pill.BorderSizePixel = 0
+    corner(pill, 11)
+
+    local knob = Instance.new("Frame", pill)
+    knob.Size = UDim2.new(0,16,0,16)
+    knob.Position = init and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8)
+    knob.BackgroundColor3 = C.White
+    knob.BorderSizePixel = 0
+    corner(knob, 8)
+
+    local state = init or false
+    local hb = Instance.new("TextButton", row)
+    hb.Size = UDim2.new(1,0,1,0)
+    hb.BackgroundTransparency = 1
+    hb.Text = ""
+    hb.ZIndex = 5
+    hb.MouseButton1Click:Connect(function()
+        state = not state
+        tw(pill,  {BackgroundColor3 = state and C.On or C.Off})
+        tw(knob,  {Position = state and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8)})
+        -- subtle card flash
+        tw(row, {BackgroundColor3 = state and Color3.fromRGB(30,10,10) or C.Card}, 0.1)
+        task.delay(0.12, function() tw(row, {BackgroundColor3 = C.Card}, 0.1) end)
+        callback(state)
+    end)
+    return function(v) -- external setter
+        state = v
+        pill.BackgroundColor3 = v and C.On or C.Off
+        knob.Position = v and UDim2.new(1,-19,0.5,-8) or UDim2.new(0,3,0.5,-8)
+    end
+end
+
+-- Action button (one-shot command)
+local function actionBtn(pg, label, desc, callback)
+    local row = Instance.new("Frame", pg)
+    row.Size = UDim2.new(1,0,0,46)
+    row.BackgroundColor3 = C.Card
+    row.BorderSizePixel = 0
+    corner(row, 6)
+
+    local lbl = Instance.new("TextLabel", row)
+    lbl.Size = UDim2.new(1,-88,0,22)
+    lbl.Position = UDim2.new(0,10,0,7)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextColor3 = C.Text
+    lbl.Text = label
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local sub = Instance.new("TextLabel", row)
+    sub.Size = UDim2.new(1,-88,0,14)
+    sub.Position = UDim2.new(0,10,0,27)
+    sub.BackgroundTransparency = 1
+    sub.Font = Enum.Font.Gotham
+    sub.TextSize = 10
+    sub.TextColor3 = C.SubText
+    sub.Text = desc
+    sub.TextXAlignment = Enum.TextXAlignment.Left
+
+    local btn = Instance.new("TextButton", row)
+    btn.Size = UDim2.new(0,68,0,26)
+    btn.Position = UDim2.new(1,-78,0.5,-13)
+    btn.BackgroundColor3 = Color3.fromRGB(30,30,30)
+    btn.BorderSizePixel = 0
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 11
+    btn.TextColor3 = C.Red
+    btn.Text = "▶  RUN"
+    corner(btn, 5)
+    newStroke(btn, C.RedDark, 1)
+    btn.MouseEnter:Connect(function() tw(btn,{BackgroundColor3=C.RedDim}) end)
+    btn.MouseLeave:Connect(function() tw(btn,{BackgroundColor3=Color3.fromRGB(30,30,30)}) end)
+    btn.MouseButton1Click:Connect(function()
+        tw(btn,{BackgroundColor3=C.Red},0.08)
+        task.delay(0.1, function() tw(btn,{BackgroundColor3=C.RedDim},0.1) task.delay(0.15,function() tw(btn,{BackgroundColor3=Color3.fromRGB(30,30,30)},0.1) end) end)
+        callback()
+    end)
+end
+
+-- Slider row
+local function slider(pg, label, desc, min, max, default, callback)
+    local row = Instance.new("Frame", pg)
+    row.Size = UDim2.new(1,0,0,58)
+    row.BackgroundColor3 = C.Card
+    row.BorderSizePixel = 0
+    corner(row, 6)
+
+    local lbl = Instance.new("TextLabel", row)
+    lbl.Size = UDim2.new(1,-60,0,18)
+    lbl.Position = UDim2.new(0,10,0,6)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextColor3 = C.Text
+    lbl.Text = label
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local valLbl = Instance.new("TextLabel", row)
+    valLbl.Size = UDim2.new(0,50,0,18)
+    valLbl.Position = UDim2.new(1,-58,0,6)
+    valLbl.BackgroundTransparency = 1
+    valLbl.Font = Enum.Font.GothamBold
+    valLbl.TextSize = 12
+    valLbl.TextColor3 = C.Red
+    valLbl.Text = tostring(default)
+    valLbl.TextXAlignment = Enum.TextXAlignment.Right
+
+    local sub = Instance.new("TextLabel", row)
+    sub.Size = UDim2.new(1,-16,0,13)
+    sub.Position = UDim2.new(0,10,0,22)
+    sub.BackgroundTransparency = 1
+    sub.Font = Enum.Font.Gotham
+    sub.TextSize = 10
+    sub.TextColor3 = C.SubText
+    sub.Text = desc
+    sub.TextXAlignment = Enum.TextXAlignment.Left
+
+    local track = Instance.new("Frame", row)
+    track.Size = UDim2.new(1,-20,0,4)
+    track.Position = UDim2.new(0,10,0,42)
+    track.BackgroundColor3 = C.Border
+    track.BorderSizePixel = 0
+    corner(track,2)
+
+    local fill = Instance.new("Frame", track)
+    fill.Size = UDim2.new((default-min)/(max-min),0,1,0)
+    fill.BackgroundColor3 = C.Red
+    fill.BorderSizePixel = 0
+    corner(fill,2)
+
+    local knob = Instance.new("Frame", track)
+    knob.Size = UDim2.new(0,12,0,12)
+    knob.AnchorPoint = Vector2.new(0.5,0.5)
+    knob.Position = UDim2.new((default-min)/(max-min),0,0.5,0)
+    knob.BackgroundColor3 = C.White
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 3
+    corner(knob,6)
+
+    local dragging = false
+    local hb = Instance.new("TextButton", track)
+    hb.Size = UDim2.new(1,0,5,0)
+    hb.Position = UDim2.new(0,0,0.5,-2.5)
+    hb.BackgroundTransparency = 1
+    hb.Text = "" hb.ZIndex = 4
+
+    local function upd(x)
+        local rel = math.clamp((x - track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1)
+        local val = math.round(min + rel*(max-min))
+        fill.Size = UDim2.new(rel,0,1,0)
+        knob.Position = UDim2.new(rel,0,0.5,0)
+        valLbl.Text = tostring(val)
+        callback(val)
+    end
+    hb.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 then dragging=true upd(i.Position.X) end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if dragging and i.UserInputType==Enum.UserInputType.MouseMovement then upd(i.Position.X) end
+    end)
+    UserInputService.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 then dragging=false end
+    end)
+end
+
+-- ══════════════════════════════════════════
+--  POPULATE TABS
+-- ══════════════════════════════════════════
+
+-- ── MOVE ─────────────────────────────────
+local movePg = makeTab("Move","⚡")
+section(movePg,"Flight")
+toggle(movePg,"Fly","WASD+Space/Ctrl — detached flight",function(v) setFly(v) notify("Fly "..(v and "ON" or "OFF")) end)
+slider(movePg,"Fly Speed","How fast you fly",5,300,60,function(v) S.FlySpeed=v end)
+section(movePg,"Ground")
+toggle(movePg,"No Clip","Phase through every part",function(v) setNoclip(v) notify("Noclip "..(v and "ON" or "OFF")) end)
+toggle(movePg,"Infinite Jump","Jump in mid-air forever",function(v) setInfJump(v) notify("Inf Jump "..(v and "ON" or "OFF")) end)
+toggle(movePg,"Bunny Hop","Auto-hop on landing",function(v) setBunnyHop(v) notify("Bhop "..(v and "ON" or "OFF")) end)
+toggle(movePg,"Loop Jump","Spam jump state continuously",function(v) setLoopJump(v) notify("Loop Jump "..(v and "ON" or "OFF")) end)
+toggle(movePg,"Low Gravity","Floaty 40-unit gravity",function(v) setLowGrav(v) notify("Low Grav "..(v and "ON" or "OFF")) end)
+toggle(movePg,"Freeze","Anchor your HRP in place",function(v) setFreeze(v) notify("Freeze "..(v and "ON" or "OFF")) end)
+section(movePg,"Values")
+slider(movePg,"Walk Speed","Default 16",1,500,16,function(v) S.SpeedVal=v applySpeed() end)
+slider(movePg,"Jump Power","Default 50",1,400,50,function(v) S.JumpVal=v applyJump() end)
+slider(movePg,"Gravity","Default 196",1,600,196,function(v) S.GravVal=v if not S.LowGrav then applyGravity() end end)
+section(movePg,"Teleport")
+toggle(movePg,"Click Teleport","Click the map to teleport there",function(v) setClickTP(v) notify("Click TP "..(v and "ON" or "OFF")) end)
+actionBtn(movePg,"To Spawn","Teleport to a SpawnLocation",function()
+    local sp=Workspace:FindFirstChildOfClass("SpawnLocation")
+    if sp and Root then Root.CFrame=sp.CFrame+Vector3.new(0,5,0) end
+    notify("Teleported to spawn!")
+end)
+
+-- ── PLAYER ───────────────────────────────
+local plrPg = makeTab("Player","👤")
+section(plrPg,"Survival")
+toggle(plrPg,"God Mode","Infinite health (client-side)",function(v) setGod(v) notify("God Mode "..(v and "ON" or "OFF")) end)
+toggle(plrPg,"Auto Respawn","Respawn instantly on death",function(v) setAutoRespawn(v) notify("Auto Respawn "..(v and "ON" or "OFF")) end)
+toggle(plrPg,"Anti-AFK","Prevent AFK kick timer",function(v) setAntiAFK(v) notify("Anti-AFK "..(v and "ON" or "OFF")) end)
+section(plrPg,"Character")
+toggle(plrPg,"Invisible (local)","Hide your own character",function(v) setInvisible(v) notify("Invisible "..(v and "ON" or "OFF")) end)
+toggle(plrPg,"Drunk Mode","Wobbly camera effect",function(v) setDrunk(v) notify("Drunk "..(v and "ON" or "OFF")) end)
+toggle(plrPg,"Freecam","Detach camera — WASD/E/Q to move",function(v) setFreecam(v) notify("Freecam "..(v and "ON" or "OFF")) end)
+section(plrPg,"Actions")
+actionBtn(plrPg,"Ragdoll","Trigger ragdoll physics state",function()
+    if Hum then Hum:ChangeState(Enum.HumanoidStateType.Ragdoll) end notify("Ragdoll!")
+end)
+actionBtn(plrPg,"Reset Character","Kill and respawn your character",function()
+    if Hum then Hum.Health=0 end notify("Resetting...")
+end)
+actionBtn(plrPg,"Clear Backpack","Remove every tool you own",function()
+    for _,t in ipairs(LP.Backpack:GetChildren()) do t:Destroy() end
+    if Char then for _,t in ipairs(Char:GetChildren()) do if t:IsA("Tool") then t:Destroy() end end end
+    notify("Backpack cleared!")
+end)
+actionBtn(plrPg,"Rejoin Server","Leave and rejoin the same place",function()
+    game:GetService("TeleportService"):Teleport(game.PlaceId,LP)
+end)
+actionBtn(plrPg,"Copy UserID","Copy your UserID to clipboard",function()
+    pcall(function() setclipboard(tostring(LP.UserId)) end)
+    notify("Copied UID: "..LP.UserId)
+end)
+
+-- ── VISUAL ───────────────────────────────
+local visPg = makeTab("Visual","👁")
+section(visPg,"Rendering")
+toggle(visPg,"Fullbright","Force maximum scene brightness",function(v) setFullbright(v) notify("Fullbright "..(v and "ON" or "OFF")) end)
+toggle(visPg,"No Fog","Remove all distance fog",function(v) setNoFog(v) notify("No Fog "..(v and "ON" or "OFF")) end)
+toggle(visPg,"ESP","Billboard boxes + distance on all players",function(v) setESP(v) notify("ESP "..(v and "ON" or "OFF")) end)
+section(visPg,"Camera")
+slider(visPg,"Field of View","Default 70",20,120,70,function(v) S.FOVVal=v applyFOV() end)
+section(visPg,"World Tweaks")
+actionBtn(visPg,"Toggle Shadows","Turn dynamic shadows on/off",function()
+    Lighting.GlobalShadows=not Lighting.GlobalShadows
+    notify("Shadows "..(Lighting.GlobalShadows and "ON" or "OFF"))
+end)
+actionBtn(visPg,"Pitch Dark","Set ambient to pure black",function()
+    Lighting.Ambient=Color3.new(0,0,0) Lighting.OutdoorAmbient=Color3.new(0,0,0)
+    notify("Pitch dark!")
+end)
+actionBtn(visPg,"Wireframe World","Make all non-char parts near-transparent",function()
+    for _,v in ipairs(Workspace:GetDescendants()) do
+        if v:IsA("BasePart") and (not Char or not Char:FindFirstChild(v.Name)) then
+            v.Transparency=0.85
+        end
+    end
+    notify("Wireframe applied!")
+end)
+actionBtn(visPg,"Reset Lighting","Restore Lighting to defaults",function()
+    Lighting.Ambient=Color3.fromRGB(127,127,127)
+    Lighting.OutdoorAmbient=Color3.fromRGB(127,127,127)
+    Lighting.Brightness=1 Lighting.GlobalShadows=true
+    Lighting.FogEnd=100000 Lighting.FogStart=0
+    S.Fullbright=false S.NoFog=false
+    notify("Lighting reset!")
+end)
+
+-- ── MISC ─────────────────────────────────
+local miscPg = makeTab("Misc","⚙")
+section(miscPg,"Players")
+actionBtn(miscPg,"Fling Nearest","Launch nearest player with force",flingNearest)
+actionBtn(miscPg,"Bring Nearest","Pull nearest player to you",bringNearest)
+actionBtn(miscPg,"List Players","Print all players to console",function()
+    local t={} for _,p in ipairs(Players:GetPlayers()) do table.insert(t,p.Name) end
+    print("[Ant] Players: "..table.concat(t,", ")) notify("Logged "..#t.." players")
+end)
+section(miscPg,"Chat")
+toggle(miscPg,"Chat Spam","Repeat message in chat every ~1.6s",function(v) setChatSpam(v) notify("Chat Spam "..(v and "ON" or "OFF")) end)
+section(miscPg,"Debug")
+actionBtn(miscPg,"Print Game Info","Log place/player info to console",function()
+    print("═══ ANT'S SCRIPTS ═══")
+    print("PlaceId: "..game.PlaceId.."  JobId: "..game.JobId)
+    print("Player: "..LP.Name.."  UID: "..LP.UserId)
+    print("Players: "..#Players:GetPlayers().."  Gravity: "..Workspace.Gravity)
+    notify("Logged to console!")
+end)
+actionBtn(miscPg,"List RemoteEvents","Print all RemoteEvents to console",function()
+    local t={} for _,v in ipairs(game:GetDescendants()) do
+        if v:IsA("RemoteEvent") or v:IsA("RemoteFunction") then table.insert(t,v:GetFullName()) end
+    end
+    print("═══ REMOTES ("..#t..") ═══") for _,n in ipairs(t) do print(n) end
+    notify(#t.." remotes logged!")
+end)
+actionBtn(miscPg,"Server Hop","Teleport to another server instance",function()
+    local ts=game:GetService("TeleportService")
+    ts:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP)
+    notify("Server hopping...")
+end)
+
+-- ── SETTINGS ─────────────────────────────
+local setPg = makeTab("Settings","🔧")
+section(setPg,"Keybind")
+
+-- Keybind row
+local kbRow = Instance.new("Frame", setPg)
+kbRow.Size = UDim2.new(1,0,0,56)
+kbRow.BackgroundColor3 = C.Card
+kbRow.BorderSizePixel = 0
+corner(kbRow,6)
+
+local kbTitle = Instance.new("TextLabel",kbRow)
+kbTitle.Size = UDim2.new(1,-100,0,22)
+kbTitle.Position = UDim2.new(0,10,0,7)
+kbTitle.BackgroundTransparency=1
+kbTitle.Font=Enum.Font.GothamBold kbTitle.TextSize=12
+kbTitle.TextColor3=C.Text kbTitle.Text="Toggle GUI Key"
+kbTitle.TextXAlignment=Enum.TextXAlignment.Left
+
+local kbSub = Instance.new("TextLabel",kbRow)
+kbSub.Size = UDim2.new(1,-100,0,14)
+kbSub.Position = UDim2.new(0,10,0,27)
+kbSub.BackgroundTransparency=1
+kbSub.Font=Enum.Font.Gotham kbSub.TextSize=10
+kbSub.TextColor3=C.SubText kbSub.Text="Press button then press any key"
+kbSub.TextXAlignment=Enum.TextXAlignment.Left
+
+local kbBtn = Instance.new("TextButton",kbRow)
+kbBtn.Size = UDim2.new(0,80,0,28)
+kbBtn.Position = UDim2.new(1,-90,0.5,-14)
+kbBtn.BackgroundColor3=C.RedDim
+kbBtn.BorderSizePixel=0
+kbBtn.Font=Enum.Font.GothamBold kbBtn.TextSize=11
+kbBtn.TextColor3=C.Red kbBtn.Text=ToggleKey.Name
+corner(kbBtn,5)
+newStroke(kbBtn,C.RedDark,1)
+
+kbBtn.MouseButton1Click:Connect(function()
+    BindingKey = true
+    kbBtn.Text = "..." kbBtn.TextColor3=C.GrayLt
+    tw(kbBtn,{BackgroundColor3=Color3.fromRGB(30,30,30)})
+end)
+
+UserInputService.InputBegan:Connect(function(i, gpe)
+    if BindingKey and not gpe then
+        if i.UserInputType == Enum.UserInputType.Keyboard then
+            ToggleKey = i.KeyCode
+            BindingKey = false
+            kbBtn.Text = i.KeyCode.Name
+            kbBtn.TextColor3 = C.Red
+            tw(kbBtn,{BackgroundColor3=C.RedDim})
+            SLbl.Text = LP.Name.."  •  "..tostring(game.PlaceId).."  •  toggle: "..ToggleKey.Name
+            notify("Toggle key set to: "..i.KeyCode.Name)
+        end
+    elseif not gpe and not BindingKey then
+        if i.KeyCode == ToggleKey then
+            Win.Visible = not Win.Visible
+            if Win.Visible then
+                Win.Size = UDim2.new(0,540,0,490)
+                tw(Win,{Size=UDim2.new(0,560,0,490)},0.18,Enum.EasingStyle.Back)
+            end
+        end
+    end
+end)
+
+section(setPg,"About")
+local abRow = Instance.new("Frame",setPg)
+abRow.Size=UDim2.new(1,0,0,60)
+abRow.BackgroundColor3=C.Card
+abRow.BorderSizePixel=0
+corner(abRow,6)
+local abLbl=Instance.new("TextLabel",abRow)
+abLbl.Size=UDim2.new(1,-16,1,0)
+abLbl.Position=UDim2.new(0,10,0,0)
+abLbl.BackgroundTransparency=1
+abLbl.Font=Enum.Font.Gotham abLbl.TextSize=11
+abLbl.TextColor3=C.SubText abLbl.TextWrapped=true
+abLbl.Text="Ant's Scripts v2.0  •  Made for universal use\nAll cheats are client-side unless stated.\nUse responsibly — or don't. 🐜"
+abLbl.TextXAlignment=Enum.TextXAlignment.Left
+abLbl.TextYAlignment=Enum.TextYAlignment.Center
+
+-- ══════════════════════════════════════════
+--  LOADING ANIMATION → REVEAL MAIN GUI
+-- ══════════════════════════════════════════
+switchTab("Move")
+
+task.spawn(function()
+    -- pulse glow circle
+    task.spawn(function()
+        while LoadFrame.Parent do
+            tw(GlowCircle,{BackgroundColor3=Color3.fromRGB(80,15,15)},0.8)
+            task.wait(0.85)
+            tw(GlowCircle,{BackgroundColor3=C.RedDim},0.8)
+            task.wait(0.85)
+        end
+    end)
+
+    -- Stagger text in
+    Logo.TextTransparency = 1 Logo2.TextTransparency = 1 Tagline.TextTransparency = 1
+    task.wait(0.2)
+    tw(Logo,{TextTransparency=0},0.5)
+    task.wait(0.25)
+    tw(Logo2,{TextTransparency=0},0.4)
+    task.wait(0.3)
+    tw(Tagline,{TextTransparency=0},0.4)
+    task.wait(0.5)
+
+    -- Animate bar through steps
+    for _, step in ipairs(loadSteps) do
+        tw(BarFill, {Size=UDim2.new(step[1],0,1,0)}, 0.4, Enum.EasingStyle.Quart)
+        -- move glow dot
+        tw(BarGlow, {Position=UDim2.new(step[1],-4,0.5,-4)}, 0.4, Enum.EasingStyle.Quart)
+        LoadStatus.Text = step[2]
+        task.wait(0.45)
+    end
+
+    task.wait(0.3)
+
+    -- Fade out loading screen
+    tw(LoadFrame, {BackgroundTransparency=1}, 0.5)
+    for _, d in ipairs(LoadFrame:GetDescendants()) do
+        if d:IsA("TextLabel") then tw(d,{TextTransparency=1},0.4) end
+        if d:IsA("Frame") then tw(d,{BackgroundTransparency=1},0.4) end
+    end
+    task.wait(0.55)
+    LoadFrame:Destroy()
+
+    -- Reveal main window with bounce
+    Win.Visible = true
+    Win.Size = UDim2.new(0,540,0,470)
+    Win.BackgroundTransparency = 1
+    tw(Win,{Size=UDim2.new(0,560,0,490),BackgroundTransparency=0},0.3,Enum.EasingStyle.Back)
+
+    task.wait(0.4)
+    notify("🐜 Ant's Scripts loaded!  " .. ToggleKey.Name .. " = toggle")
+end)
